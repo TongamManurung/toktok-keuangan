@@ -94,6 +94,36 @@ refs.rows.addEventListener('click', async event => {
     store.remove(item.id); refs.search.focus(); success('Transaksi dihapus.');
   }
 });
+// Budget modal handlers
+refs.addBudgetBtn?.addEventListener('click', event => ui.budgetModal(undefined, event.currentTarget));
+refs.copyBudgetBtn?.addEventListener('click', () => ui.notify('Batas anggaran bersifat tetap tiap bulan hingga Anda mengubahnya.'));
+refs.budgetGrid?.addEventListener('click', event => {
+  const button = event.target.closest('button[data-budget-category]');
+  if (!button || !refs.budgetGrid.contains(button)) return;
+  ui.budgetModal(button.dataset.budgetCategory, button);
+});
+refs.budgetCategory?.addEventListener('change', () => {
+  const currentLimit = store.getState().document.budgets[refs.budgetCategory.value] || 0;
+  refs.budgetLimit.value = currentLimit ? String(currentLimit) : '';
+  refs.budgetError.textContent = '';
+});
+refs.budgetForm?.addEventListener('submit', event => {
+  event.preventDefault();
+  refs.budgetError.textContent = '';
+  try {
+    const category = refs.budgetCategory.value;
+    const rawLimit = refs.budgetLimit.value.trim();
+    if (rawLimit !== '' && !/^\d+$/.test(rawLimit)) throw new Error('Gunakan angka Rupiah bulat tanpa desimal.');
+    const limit = rawLimit === '' ? 0 : Number(rawLimit);
+    store.setBudget(category, limit);
+    ui.close('budgetDialog');
+    success(limit > 0 ? `Anggaran ${category} disimpan.` : `Anggaran ${category} dihapus.`);
+  } catch (error) {
+    refs.budgetError.textContent = error.message;
+  }
+});
+refs.budgetForm?.addEventListener('input', () => { refs.budgetError.textContent = ''; });
+
 refs.clearDemo.addEventListener('click', async () => {
   if (await ui.confirm('Hapus semua transaksi yang tampil dan mulai dari nol? Unduh cadangan terlebih dahulu.')) { store.clearDemo(); success('Siap untuk catatan pertama Anda.'); }
 });

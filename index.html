@@ -238,19 +238,7 @@
                 <span class="legend-item"><span class="dot dot-expense"></span>Keluar</span>
               </div>
             </div>
-            <div class="table-wrap chart-table-wrap">
-              <table class="flow-table">
-                <caption class="sr-only">Pemasukan dan pengeluaran bulanan dengan batang proporsional</caption>
-                <thead>
-                  <tr>
-                    <th scope="col">Bulan</th>
-                    <th scope="col">Masuk</th>
-                    <th scope="col">Keluar</th>
-                  </tr>
-                </thead>
-                <tbody id="chart"></tbody>
-              </table>
-            </div>
+            <div id="chart" class="flow-bars" aria-label="Perbandingan pemasukan dan pengeluaran 6 bulan terakhir"></div>
           </section>
 
           <section class="card budget-preview-card">
@@ -261,6 +249,7 @@
               </div>
               <span class="pill-date" id="overviewMonthBadge">Bulan ini</span>
             </div>
+            <div id="categoryDonut" class="donut-wrap"></div>
             <ul id="categories" class="categories"></ul>
           </section>
         </div>
@@ -687,6 +676,43 @@
       <button type="button" id="clearAll" class="danger-btn">Hapus semua data</button>
       <button type="button" class="btn-pill btn-subtle" data-close="settings">Tutup</button>
     </div>
+  </dialog>
+
+  <!-- MODAL: Atur Anggaran Kategori -->
+  <dialog id="budgetDialog" class="modal-budget" aria-labelledby="budgetDialogTitle" aria-describedby="budgetDialogDesc">
+    <form id="budgetForm">
+      <div class="modal-header">
+        <div>
+          <h2 id="budgetDialogTitle">Atur batas anggaran</h2>
+          <p id="budgetDialogDesc" class="modal-subtitle">Tentukan batas pengeluaran bulanan dalam Rupiah bulat. Kosongkan atau isi 0 untuk menghapus batas.</p>
+        </div>
+        <button type="button" class="icon-btn-sm modal-close" data-close="budgetDialog" aria-label="Tutup dialog anggaran">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true">
+            <path d="M18 6L6 18M6 6l12 12"/>
+          </svg>
+        </button>
+      </div>
+
+      <div class="field-group">
+        <label for="budgetCategory" class="field-label">Kategori pengeluaran</label>
+        <select id="budgetCategory" name="category" required></select>
+      </div>
+
+      <div class="nominal-box">
+        <label for="budgetLimit" class="nominal-label">BATAS BULANAN (IDR)</label>
+        <div class="nominal-input-row">
+          <span class="nominal-currency is-income">Rp</span>
+          <input id="budgetLimit" name="limit" type="number" min="0" max="999999999999" step="1" inputmode="numeric" placeholder="0" class="tabular">
+        </div>
+      </div>
+
+      <p id="budgetError" class="error" role="alert"></p>
+
+      <div class="modal-footer">
+        <button type="button" class="btn-pill btn-subtle" data-close="budgetDialog">Batal</button>
+        <button type="submit" class="primary">Simpan anggaran</button>
+      </div>
+    </form>
   </dialog>
 
   <!-- MODAL: Konfirmasi -->
