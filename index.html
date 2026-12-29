@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light">
+  <meta name="referrer" content="no-referrer">
+<title>Hepeng hu — Atur Keuangan Pribadi</title>
+  <link rel="stylesheet" href="styles/main.css">
+  <script type="module" src="js/app.js"></script>
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+<a class="brand" href="./" style="display:inline-flex;align-items:center;gap:10px;text-decoration:none;">
+  <svg width="40" height="40" viewBox="0 0 40 40" fill="none" aria-hidden="true">
+    <rect width="40" height="40" rx="12" fill="#176b52"/>
+    <path d="M13 11V29M27 11V29M13 20H27" stroke="white" stroke-width="3.5" stroke-linecap="round"/>
+    <circle cx="30" cy="10" r="4" fill="#b9e782"/>
+  </svg>
+  <span style="font-family:Arial,sans-serif;font-size:28px;font-weight:800;letter-spacing:-1px;color:#176b52;">
+    Hepeng <span style="font-weight:400;">hu</span><span style="color:#78ad45;">.</span>
+  </span>
+</a><nav aria-label="Main navigation"><button id="overviewNav" aria-current="page">Overview</button><button id="transactionsNav">Transactions</button></nav><button id="settingsOpen" aria-haspopup="dialog" aria-controls="settings" aria-expanded="false">Profile & data</button></header>
+<main id="main" tabindex="-1">
+  <div class="heading"><div><p class="eyebrow">YOUR FINANCIAL SPACE</p><h1 id="pageTitle">A calmer financial life.</h1><p>Track your money. Plan your next step.</p></div><p id="profileLabel"></p></div>
+  <div class="toolbar"><button id="add" class="primary" aria-haspopup="dialog" aria-controls="entry" aria-expanded="false">Add transaction</button><button id="quickIncome" aria-haspopup="dialog" aria-controls="entry" aria-expanded="false">Add income</button><button id="quickExpense" aria-haspopup="dialog" aria-controls="entry" aria-expanded="false">Add expense</button><button id="export">Export CSV</button></div>
+  <p id="storageInfo" class="notice" role="status" aria-live="polite" aria-atomic="true"></p>
+  <section id="demoBanner" class="notice" hidden><span>You are viewing sample data.</span> <button id="clearDemo">Start from zero</button></section>
+  <section id="overview" aria-label="Financial overview">
+    <div class="stats"><article class="card"><h2>Total balance</h2><p id="balance" class="value"></p><small>All transactions</small></article><article class="card"><h2>Income this month</h2><p id="income" class="value positive"></p><small id="incomeCount"></small></article><article class="card"><h2>Expenses this month</h2><p id="expense" class="value"></p><small id="expenseCount"></small></article></div>
+    <div class="grid"><section class="card"><h2>Financial flow</h2><p>Last six months · IDR</p><div class="table-wrap"><table><caption class="sr-only">Monthly income and expenses with proportional bars</caption><thead><tr><th scope="col">Month</th><th scope="col">Income</th><th scope="col">Expenses</th></tr></thead><tbody id="chart"></tbody></table></div></section><section class="card"><h2>Expenses by category</h2><p id="categoryTotal"></p><ul id="categories" class="categories"></ul></section></div>
+  </section>
+  <section class="card" aria-labelledby="historyTitle"><div class="heading"><h2 id="historyTitle">Transaction history</h2><div class="filters"><label>Search<input id="search" type="search" maxlength="80" placeholder="Name or category"></label><label>Type<select id="filter"><option value="all">All types</option><option value="income">Income</option><option value="expense">Expenses</option></select></label></div></div><p id="resultCount" role="status" aria-live="polite" aria-atomic="true"></p><div class="table-wrap"><table><caption class="sr-only">Your transactions, newest first</caption><thead><tr><th scope="col">Transaction</th><th scope="col">Category</th><th scope="col">Date</th><th scope="col">Amount</th><th scope="col">Actions</th></tr></thead><tbody id="rows"></tbody></table></div><nav class="pagination" aria-label="Transaction pages"><button id="previous">Previous</button><span id="pageInfo"></span><button id="next">Next</button></nav></section>
+  <footer>Stored on this device · No bank connection · Export regular backups</footer>
+</main>
+<dialog id="entry" aria-labelledby="entryTitle" aria-describedby="entryDescription"><form id="entryForm"><h2 id="entryTitle">Add transaction</h2><p id="entryDescription">Amounts are whole Indonesian rupiah.</p><label for="type">Type</label><select id="type" name="type"><option value="expense">Expense</option><option value="income">Income</option></select><label for="name">Name</label><input id="name" name="name" required maxlength="80" autocomplete="off" autofocus><label for="amount">Amount (IDR)</label><input id="amount" name="amount" type="number" min="1" max="999999999999" step="1" required inputmode="numeric"><label for="category">Category</label><select id="category" name="category"></select><label for="date">Date</label><input id="date" name="date" type="date" min="1900-01-01" max="9999-12-31" required><p id="entryError" class="error" role="alert"></p><div class="toolbar"><button type="button" data-close="entry">Cancel</button><button class="primary">Save transaction</button></div></form></dialog>
+<dialog id="settings" aria-labelledby="settingsTitle"><h2 id="settingsTitle">Profile & data</h2><p>Your email is a local profile field, not a login. Nothing is synced.</p><form id="profileForm"><label for="profileName">Display name</label><input id="profileName" name="name" maxlength="60" autocomplete="name" required autofocus><label for="profileEmail">Email (optional)</label><input id="profileEmail" name="email" type="email" maxlength="254" autocomplete="email"><p id="profileError" class="error" role="alert"></p><button class="primary">Save profile</button></form><hr><h3>Backup & restore</h3><p>JSON backups include your profile. Restoring replaces all current records.</p><div class="toolbar"><button id="backup">Download JSON</button><button id="restore">Restore JSON</button><button id="retryStorage">Retry saving</button></div><input id="backupInput" type="file" accept=".json,application/json" hidden><hr><button id="clearAll" class="danger">Erase all data</button><button type="button" data-close="settings">Close</button></dialog>
+<dialog id="confirmation" aria-labelledby="confirmTitle" aria-describedby="confirmText"><form id="confirmForm"><h2 id="confirmTitle">Confirm change</h2><p id="confirmText"></p><div id="eraseField" hidden><label for="eraseWord">Type HAPUS to confirm</label><input id="eraseWord" autocomplete="off"></div><div class="toolbar"><button type="button" data-close="confirmation" autofocus>Cancel</button><button class="danger">Confirm</button></div></form></dialog>
+<div id="toast" class="toast" role="status" aria-live="polite" aria-atomic="true"></div>
+<noscript>This application requires JavaScript. Your existing browser data has not been changed.</noscript>
+</body>
+</html>
