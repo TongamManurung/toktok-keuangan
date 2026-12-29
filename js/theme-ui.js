@@ -243,4 +243,3 @@ function setupViewAndMobileNav() {
 setupTheme();
 setupMonthBadge();
 setupEntryModalEnhancements();
-setupViewAndMobileNav();

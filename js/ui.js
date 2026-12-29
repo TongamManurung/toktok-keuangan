@@ -528,14 +528,24 @@ export function createUI(store) {
     refs.storageInfo.textContent = state.storageMessage;
     refs.storageInfo.classList.toggle('warning', ['memory', 'blocked', 'warning'].includes(state.storage));
     refs.profileLabel.textContent = state.document.profile.name;
-    refs.demoBanner.hidden = !state.document.demo;
-    if (state.view === 'overview' || state.view === 'transactions') {
-      refs.overview.hidden = state.view !== 'overview';
+    const isBudgets = state.view === 'budgets';
+    if (refs.mainHeading) refs.mainHeading.hidden = isBudgets;
+    if (refs.storageInfo) refs.storageInfo.hidden = isBudgets;
+    if (refs.demoBanner) refs.demoBanner.hidden = isBudgets || !state.document.demo;
+    if (refs.overview) refs.overview.hidden = state.view !== 'overview';
+    if (refs.budgets) refs.budgets.hidden = !isBudgets;
+    if (refs.historySection) refs.historySection.hidden = isBudgets;
+    if (!isBudgets) {
       refs.pageTitle.textContent = state.view === 'overview' ? 'Keuangan yang lebih tenang.' : 'Semua arus kas tercatat rapi.';
     }
-    for (const view of ['overview', 'transactions']) {
-      if (view === state.view) refs[`${view}Nav`].setAttribute('aria-current', 'page');
-      else refs[`${view}Nav`].removeAttribute('aria-current');
+    for (const view of ['overview', 'transactions', 'budgets']) {
+      const desktopBtn = refs[`${view}Nav`];
+      const mobileBtn = refs[`mobile${view[0].toUpperCase()}${view.slice(1)}Nav`];
+      for (const btn of [desktopBtn, mobileBtn]) {
+        if (!btn) continue;
+        if (view === state.view) btn.setAttribute('aria-current', 'page');
+        else btn.removeAttribute('aria-current');
+      }
     }
     if (refs.search.value !== state.query) refs.search.value = state.query;
     refs.filter.value = state.filter;

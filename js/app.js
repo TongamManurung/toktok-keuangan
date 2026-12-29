@@ -79,7 +79,11 @@ refs.categoryFilter?.addEventListener('change', () => store.categoryFilter(refs.
 refs.monthFilter?.addEventListener('change', () => store.monthFilter(refs.monthFilter.value));
 refs.previous.addEventListener('click', () => store.page(store.getState().page - 1));
 refs.next.addEventListener('click', () => store.page(store.getState().page + 1));
-for (const view of ['overview', 'transactions']) refs[`${view}Nav`].addEventListener('click', () => store.view(view));
+for (const view of ['overview', 'transactions', 'budgets']) {
+  refs[`${view}Nav`]?.addEventListener('click', () => store.view(view));
+  refs[`mobile${view[0].toUpperCase()}${view.slice(1)}Nav`]?.addEventListener('click', () => store.view(view));
+}
+refs.mobileSettingsOpen?.addEventListener('click', ui.settings);
 refs.rows.addEventListener('click', async event => {
   const button = event.target.closest('button[data-id]');
   if (!button || !refs.rows.contains(button)) return;
