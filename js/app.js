@@ -106,7 +106,7 @@ refs.periodPrevBtn?.addEventListener('click', () => store.stepPeriod(-1));
 refs.periodNextBtn?.addEventListener('click', () => store.stepPeriod(1));
 refs.periodLabelBtn?.addEventListener('click', () => store.anchorDate(localDate()));
 
-// Weekly allowance form handler (inside Anggaran)
+// Weekly & daily allowance form handlers
 refs.weeklyAllowanceForm?.addEventListener('submit', event => {
   event.preventDefault();
   try {
@@ -119,6 +119,34 @@ refs.weeklyAllowanceForm?.addEventListener('submit', event => {
     ui.notify(error.message);
   }
 });
+refs.dailyAllowanceForm?.addEventListener('submit', event => {
+  event.preventDefault();
+  try {
+    const raw = refs.dailyAllowanceInput.value.trim();
+    if (raw !== '' && !/^\d+$/.test(raw)) throw new Error('Gunakan angka Rupiah bulat tanpa desimal.');
+    const amount = raw === '' ? 0 : Number(raw);
+    store.setDailyAllowance(amount);
+    success(amount > 0 ? 'Target harian disimpan.' : 'Target harian dikembalikan ke jatah mingguan ÷ 7.');
+  } catch (error) {
+    ui.notify(error.message);
+  }
+});
+refs.editDailyTargetBtn?.addEventListener('click', event => ui.dailyTargetModal(event.currentTarget));
+refs.dailyTargetForm?.addEventListener('submit', event => {
+  event.preventDefault();
+  refs.dailyTargetError.textContent = '';
+  try {
+    const raw = refs.dailyTargetModalInput.value.trim();
+    if (raw !== '' && !/^\d+$/.test(raw)) throw new Error('Gunakan angka Rupiah bulat tanpa desimal.');
+    const amount = raw === '' ? 0 : Number(raw);
+    store.setDailyAllowance(amount);
+    ui.close('dailyTargetDialog');
+    success(amount > 0 ? 'Target harian diperbarui.' : 'Target harian dikembalikan ke jatah mingguan ÷ 7.');
+  } catch (error) {
+    refs.dailyTargetError.textContent = error.message;
+  }
+});
+refs.dailyTargetForm?.addEventListener('input', () => { refs.dailyTargetError.textContent = ''; });
 
 // Budget modal handlers
 refs.addBudgetBtn?.addEventListener('click', event => ui.budgetModal(undefined, event.currentTarget));

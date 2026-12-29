@@ -835,6 +835,13 @@
     gap: 0.75rem;
   }
 
+  .stat-head-actions {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.35rem;
+    flex-shrink: 0;
+  }
+
   .stat-head h2 {
     font-size: 0.875rem;
     font-weight: 600;

@@ -137,7 +137,7 @@ export function createUI(store) {
     (dialog.querySelector('[autofocus]') || dialog.querySelector('button, input, select'))?.focus();
   }
 
-  const dialogs = [refs.entry, refs.settings, refs.confirmation, refs.budgetDialog].filter(Boolean);
+  const dialogs = [refs.entry, refs.settings, refs.confirmation, refs.budgetDialog, refs.dailyTargetDialog].filter(Boolean);
   for (const dialog of dialogs) {
     dialog.addEventListener('close', () => {
       const opener = openers.get(dialog);
@@ -240,6 +240,14 @@ export function createUI(store) {
     const currentLimit = store.getState().document.budgets[refs.budgetCategory.value] || 0;
     refs.budgetLimit.value = currentLimit ? String(currentLimit) : '';
     open('budgetDialog', opener);
+  }
+
+  function dailyTargetModal(opener = document.activeElement) {
+    if (!refs.dailyTargetDialog) return;
+    refs.dailyTargetError.textContent = '';
+    const current = store.getState().document.dailyAllowance || 0;
+    refs.dailyTargetModalInput.value = current > 0 ? String(current) : '';
+    open('dailyTargetDialog', opener);
   }
 
   function settings() {
@@ -527,12 +535,17 @@ export function createUI(store) {
 
   function renderPeriodKPIs(summary) {
     const { mode } = summary;
+    if (refs.editDailyTargetBtn) refs.editDailyTargetBtn.hidden = mode !== 'daily';
     if (mode === 'daily') {
       if (refs.kpiPrimaryTitle) refs.kpiPrimaryTitle.textContent = summary.dailyTarget > 0 ? 'Sisa uang harian' : 'Arus kas hari ini';
       if (refs.kpiPrimarySub) {
-        refs.kpiPrimarySub.textContent = summary.dailyTarget > 0
-          ? `Target ${money(summary.dailyTarget)} / hari (jatah ÷ 7)`
-          : 'Pemasukan dikurangi pengeluaran hari ini';
+        if (summary.hasCustomDaily) {
+          refs.kpiPrimarySub.textContent = `Target harian: ${money(summary.dailyTarget)} / hari`;
+        } else if (summary.dailyTarget > 0) {
+          refs.kpiPrimarySub.textContent = `Target ${money(summary.dailyTarget)} / hari (jatah ÷ 7)`;
+        } else {
+          refs.kpiPrimarySub.textContent = 'Pemasukan dikurangi pengeluaran hari ini';
+        }
       }
       refs.balance.textContent = money(summary.dailyRemaining);
       if (refs.kpiIncomeTitle) refs.kpiIncomeTitle.textContent = 'Masuk hari ini';
@@ -552,7 +565,7 @@ export function createUI(store) {
           refs.dailyStatusBanner.classList.toggle('warning', isOver);
           refs.dailyStatusBanner.classList.toggle('info-banner', !isOver);
         } else {
-          refs.dailyStatusBanner.textContent = 'Tips: Atur Jatah Uang Saku Mingguan di menu Anggaran agar sisa uang harian dihitung otomatis.';
+          refs.dailyStatusBanner.textContent = 'Tips: Klik ikon pensil di kartu Sisa uang harian untuk mengatur target harian (mis. Rp 80.000).';
           refs.dailyStatusBanner.classList.remove('warning');
           refs.dailyStatusBanner.classList.add('info-banner');
         }
@@ -590,10 +603,11 @@ export function createUI(store) {
     const data = state.document.data;
     const budgets = state.document.budgets;
     const weeklyAllowance = state.document.weeklyAllowance || 0;
-    const key = `${state.periodMode}|${state.anchorDate}|${weeklyAllowance}|${localDate()}`;
+    const dailyAllowance = state.document.dailyAllowance || 0;
+    const key = `${state.periodMode}|${state.anchorDate}|${weeklyAllowance}|${dailyAllowance}|${localDate()}`;
     if (key === cachedKey && data === lastRowsData && budgets === cachedSummary?.budgetsRef) return;
     cachedKey = key;
-    const summary = summarizeByPeriod(data, state.periodMode, state.anchorDate, weeklyAllowance);
+    const summary = summarizeByPeriod(data, state.periodMode, state.anchorDate, weeklyAllowance, dailyAllowance);
     summary.budgetsRef = budgets;
     cachedSummary = summary;
 
@@ -601,7 +615,7 @@ export function createUI(store) {
     renderWeeklyAudit(summary);
     renderCashFlowChart(summary);
     renderCategoryOverview(summary);
-    renderBudgets(data, budgets, summarizeByPeriod(data, 'monthly', state.anchorDate, weeklyAllowance));
+    renderBudgets(data, budgets, summarizeByPeriod(data, 'monthly', state.anchorDate, weeklyAllowance, dailyAllowance));
 
     if (refs.overviewMonthBadge) {
       refs.overviewMonthBadge.textContent = formatPeriodRangeLabel(state.periodMode, state.anchorDate);
@@ -611,8 +625,16 @@ export function createUI(store) {
     }
     if (refs.weeklyAllowanceHint) {
       refs.weeklyAllowanceHint.textContent = weeklyAllowance > 0
-        ? `Target harian otomatis: ${money(Math.round(weeklyAllowance / 7))} / hari`
-        : 'Belum diatur. Isi angka di atas untuk mengaktifkan audit jatah mingguan & target harian.';
+        ? `Default harian dari jatah mingguan: ${money(Math.round(weeklyAllowance / 7))} / hari`
+        : 'Belum diatur. Isi angka di atas untuk mengaktifkan audit jatah mingguan.';
+    }
+    if (refs.dailyAllowanceInput && document.activeElement !== refs.dailyAllowanceInput) {
+      refs.dailyAllowanceInput.value = dailyAllowance > 0 ? String(dailyAllowance) : '';
+    }
+    if (refs.dailyAllowanceHint) {
+      refs.dailyAllowanceHint.textContent = dailyAllowance > 0
+        ? `Target harian aktif (kustom): ${money(dailyAllowance)} / hari`
+        : 'Opsional. Kosongkan jika ingin mengikuti jatah mingguan ÷ 7.';
     }
   }
 
@@ -753,5 +775,5 @@ export function createUI(store) {
 
   const unsubscribe = store.subscribe(render);
   render(store.getState());
-  return { refs, open, close, entry, budgetModal, settings, categories, confirm, notify, refresh: () => render(store.getState(), store.getState()), destroy: unsubscribe };
+  return { refs, open, close, entry, budgetModal, dailyTargetModal, settings, categories, confirm, notify, refresh: () => render(store.getState(), store.getState()), destroy: unsubscribe };
 }

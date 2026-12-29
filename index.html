@@ -205,13 +205,20 @@
                 <h2 id="kpiPrimaryTitle">Total saldo</h2>
                 <small id="kpiPrimarySub">Saldo bersih saat ini</small>
               </div>
-              <span class="stat-icon stat-icon-emerald" aria-hidden="true">
-                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                  <rect x="2" y="6" width="20" height="14" rx="2"/>
-                  <path d="M16 13h2"/>
-                  <path d="M2 10h20"/>
-                </svg>
-              </span>
+              <div class="stat-head-actions">
+                <button type="button" id="editDailyTargetBtn" class="icon-btn-sm" aria-label="Ubah target harian" title="Ubah target harian" hidden>
+                  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <path d="M12 20h9M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4Z"/>
+                  </svg>
+                </button>
+                <span class="stat-icon stat-icon-emerald" aria-hidden="true">
+                  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                    <rect x="2" y="6" width="20" height="14" rx="2"/>
+                    <path d="M16 13h2"/>
+                    <path d="M2 10h20"/>
+                  </svg>
+                </span>
+              </div>
             </div>
             <p id="balance" class="value tabular"></p>
           </article>
@@ -404,21 +411,30 @@
           </article>
         </div>
 
-        <!-- Weekly Allowance Card (Mahasiswa) -->
-        <section class="card weekly-allowance-card" aria-label="Target uang saku mingguan">
+        <!-- Weekly & Daily Allowance Card (Mahasiswa) -->
+        <section class="card weekly-allowance-card" aria-label="Target uang saku mingguan dan harian">
           <div class="weekly-allowance-copy">
-            <h2>Target / Jatah Uang Saku Mingguan</h2>
-            <p class="card-sub">Digunakan untuk menghitung sisa uang harian (jatah ÷ 7) dan audit keuangan mingguan (Senin – Minggu).</p>
+            <h2>Target Uang Saku (Mingguan &amp; Harian)</h2>
+            <p class="card-sub">Atur jatah mingguan untuk audit Senin – Minggu, dan target harian khusus jika ingin berbeda dari jatah mingguan ÷ 7.</p>
           </div>
           <form id="weeklyAllowanceForm" class="weekly-allowance-form">
             <div class="allowance-input-wrap">
               <span class="allowance-prefix">Rp</span>
               <label for="weeklyAllowanceInput" class="sr-only">Jatah uang saku mingguan</label>
-              <input id="weeklyAllowanceInput" name="weeklyAllowance" type="number" min="0" max="999999999999" step="1" inputmode="numeric" placeholder="Contoh: 350000" class="tabular">
+              <input id="weeklyAllowanceInput" name="weeklyAllowance" type="number" min="0" max="999999999999" step="1" inputmode="numeric" placeholder="Mingguan (mis: 300000)" class="tabular">
             </div>
-            <button type="submit" class="primary">Simpan jatah</button>
+            <button type="submit" class="primary">Simpan mingguan</button>
           </form>
           <p id="weeklyAllowanceHint" class="card-sub tabular"></p>
+          <form id="dailyAllowanceForm" class="weekly-allowance-form">
+            <div class="allowance-input-wrap">
+              <span class="allowance-prefix">Rp</span>
+              <label for="dailyAllowanceInput" class="sr-only">Target harian khusus</label>
+              <input id="dailyAllowanceInput" name="dailyAllowance" type="number" min="0" max="999999999999" step="1" inputmode="numeric" placeholder="Harian (mis: 80000)" class="tabular">
+            </div>
+            <button type="submit" class="btn-pill btn-subtle">Simpan harian</button>
+          </form>
+          <p id="dailyAllowanceHint" class="card-sub tabular"></p>
         </section>
 
         <section class="budget-details">
@@ -795,6 +811,38 @@
       <div class="modal-footer">
         <button type="button" class="btn-pill btn-subtle" data-close="budgetDialog">Batal</button>
         <button type="submit" class="primary">Simpan anggaran</button>
+      </div>
+    </form>
+  </dialog>
+
+  <!-- MODAL: Ubah Target Harian -->
+  <dialog id="dailyTargetDialog" class="modal-budget" aria-labelledby="dailyTargetTitle" aria-describedby="dailyTargetDesc">
+    <form id="dailyTargetForm">
+      <div class="modal-header">
+        <div>
+          <h2 id="dailyTargetTitle">Ubah target harian</h2>
+          <p id="dailyTargetDesc" class="modal-subtitle">Tentukan batas belanja harian pribadi dalam Rupiah bulat. Kosongkan atau isi 0 untuk kembali mengikuti jatah mingguan ÷ 7.</p>
+        </div>
+        <button type="button" class="icon-btn-sm modal-close" data-close="dailyTargetDialog" aria-label="Tutup dialog target harian">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true">
+            <path d="M18 6L6 18M6 6l12 12"/>
+          </svg>
+        </button>
+      </div>
+
+      <div class="nominal-box">
+        <label for="dailyTargetModalInput" class="nominal-label">TARGET HARIAN (IDR)</label>
+        <div class="nominal-input-row">
+          <span class="nominal-currency is-income">Rp</span>
+          <input id="dailyTargetModalInput" name="dailyAllowance" type="number" min="0" max="999999999999" step="1" inputmode="numeric" placeholder="80000" class="tabular" autofocus>
+        </div>
+      </div>
+
+      <p id="dailyTargetError" class="error" role="alert"></p>
+
+      <div class="modal-footer">
+        <button type="button" class="btn-pill btn-subtle" data-close="dailyTargetDialog">Batal</button>
+        <button type="submit" class="primary">Simpan target harian</button>
       </div>
     </form>
   </dialog>

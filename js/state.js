@@ -93,6 +93,13 @@ export function validateWeeklyAllowance(value) {
   }
   return value;
 }
+export function validateDailyAllowance(value) {
+  if (value === undefined || value === null || value === '' || value === 0) return 0;
+  if (!Number.isSafeInteger(value) || value < 0 || value > LIMITS.amount) {
+    fail('Target harian harus berupa angka Rupiah bulat.');
+  }
+  return value;
+}
 export function validateDocument(input) {
   if (!input || !ALLOWED_APPS.has(input.app) || ![1, 2].includes(input.version) || !Array.isArray(input.data) || input.data.length > LIMITS.records) fail('Invalid toktok backup or record limit exceeded.');
   if (input.demo !== undefined && typeof input.demo !== 'boolean') fail('Invalid demo flag.');
@@ -111,10 +118,11 @@ export function validateDocument(input) {
     profile: validateProfile(input.profile),
     budgets: validateBudgets(input.budgets),
     weeklyAllowance: validateWeeklyAllowance(input.weeklyAllowance),
+    dailyAllowance: validateDailyAllowance(input.dailyAllowance),
     data: Object.freeze(data)
   });
 }
-export const emptyDocument = () => validateDocument({ app: 'toktok', version: 2, data: [], demo: false, budgets: {}, weeklyAllowance: 0, profile: { name: 'My account', email: '' } });
+export const emptyDocument = () => validateDocument({ app: 'toktok', version: 2, data: [], demo: false, budgets: {}, weeklyAllowance: 0, dailyAllowance: 0, profile: { name: 'My account', email: '' } });
 export function createStore(document) {
   let state = Object.freeze({
     document: validateDocument(document),
@@ -169,9 +177,13 @@ export function createStore(document) {
       const value = amount === null || amount === undefined || amount === '' ? 0 : amount;
       commit({ ...state.document, weeklyAllowance: validateWeeklyAllowance(value) });
     },
+    setDailyAllowance(amount) {
+      const value = amount === null || amount === undefined || amount === '' ? 0 : amount;
+      commit({ ...state.document, dailyAllowance: validateDailyAllowance(value) });
+    },
     profile(profile) { commit({ ...state.document, profile }); },
     replace: commit,
-    clearDemo() { commit({ ...state.document, data: [], budgets: {}, weeklyAllowance: 0, demo: false }); },
+    clearDemo() { commit({ ...state.document, data: [], budgets: {}, weeklyAllowance: 0, dailyAllowance: 0, demo: false }); },
     clear() { commit(emptyDocument()); },
     query(value) { emit({ query: String(value).slice(0, 80), page: 1 }); },
     filter(value) { if (['all', 'income', 'expense'].includes(value)) emit({ filter: value, page: 1 }); },
@@ -207,7 +219,7 @@ export function summarize(data, now = new Date()) {
   return result;
 }
 const DAY_SHORT = ['Sen', 'Sel', 'Rab', 'Kam', 'Jum', 'Sab', 'Min'];
-export function summarizeByPeriod(data, mode = 'monthly', anchorDate = localDate(), weeklyAllowance = 0) {
+export function summarizeByPeriod(data, mode = 'monthly', anchorDate = localDate(), weeklyAllowance = 0, dailyAllowance = 0) {
   const anchor = validDate(anchorDate) ? anchorDate : localDate();
   const baseDate = parseLocalDate(anchor);
   const monthKey = anchor.slice(0, 7);
@@ -216,7 +228,8 @@ export function summarizeByPeriod(data, mode = 'monthly', anchorDate = localDate
 
   // Always compute overall balance and 6-month trend anchored at the selected month
   const baseSummary = summarize(data, baseDate);
-  const dailyTarget = weeklyAllowance > 0 ? Math.round(weeklyAllowance / 7) : 0;
+  const hasCustomDaily = dailyAllowance > 0;
+  const dailyTarget = hasCustomDaily ? dailyAllowance : (weeklyAllowance > 0 ? Math.round(weeklyAllowance / 7) : 0);
 
   let income = 0, expense = 0, incomeCount = 0, expenseCount = 0;
   const periodCategories = new Map();
@@ -307,6 +320,8 @@ export function summarizeByPeriod(data, mode = 'monthly', anchorDate = localDate
     categories: mode === 'monthly' ? baseSummary.categories : periodCategories,
     periodItems,
     weeklyAllowance,
+    dailyAllowance,
+    hasCustomDaily,
     dailyTarget,
     dailyRemaining,
     weekly: {
