@@ -305,7 +305,8 @@ export function createUI(store) {
   }
 
   function renderCategoryOverview(summary) {
-    refs.categoryTotal.textContent = `Bulan ini: ${money(summary.expense)}`;
+    const periodWord = summary.mode === 'daily' ? 'Hari ini' : summary.mode === 'weekly' ? 'Minggu ini' : 'Bulan ini';
+    refs.categoryTotal.textContent = `${periodWord}: ${money(summary.expense)}`;
     const sorted = [...summary.categories].sort((a, b) => b[1] - a[1]);
     renderDonutSVG(refs.categoryDonut, sorted, summary.expense);
 
@@ -324,7 +325,7 @@ export function createUI(store) {
     });
 
     if (!items.length) {
-      const empty = node('li', 'Belum ada pengeluaran bulan ini.');
+      const empty = node('li', `Belum ada pengeluaran ${periodWord.toLowerCase()}.`);
       empty.style.justifyContent = 'center';
       empty.style.color = 'var(--color-muted)';
       items.push(empty);

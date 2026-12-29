@@ -1240,7 +1240,8 @@
     color: var(--color-text);
   }
 
-  .period-tab.is-active {
+  .period-tab.is-active,
+  .period-tab.is-active:hover:not(:disabled) {
     background: var(--color-primary);
     color: #ffffff;
     font-weight: 700;
