@@ -1,4 +1,4 @@
-import { CATEGORIES, LIMITS, localDate, summarize } from './state.js';
+import { CATEGORIES, LIMITS, localDate, parseLocalDate, summarizeByPeriod, getWeekRange } from './state.js';
 
 const formatter = new Intl.NumberFormat('id-ID', { style: 'currency', currency: 'IDR', maximumFractionDigits: 0 });
 export const money = value => formatter.format(value);
@@ -37,6 +37,34 @@ function formatShortMonth(monthKey) {
   const [year, month] = monthKey.split('-').map(Number);
   const date = new Date(year, month - 1, 1);
   return date.toLocaleDateString('id-ID', { month: 'short' });
+}
+
+function formatDayFull(dateStr) {
+  const date = parseLocalDate(dateStr);
+  return date.toLocaleDateString('id-ID', { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' });
+}
+
+function formatShortDay(dateStr) {
+  const date = parseLocalDate(dateStr);
+  return date.toLocaleDateString('id-ID', { day: 'numeric', month: 'short' });
+}
+
+function formatCompactRp(value) {
+  if (value === 0) return '0';
+  if (value >= 1000000) return `${(value / 1000000).toFixed(value % 1000000 === 0 ? 0 : 1).replace('.', ',')}jt`;
+  if (value >= 1000) return `${Math.round(value / 1000)}rb`;
+  return String(value);
+}
+
+function formatPeriodRangeLabel(mode, anchorDate) {
+  if (mode === 'daily') {
+    return anchorDate === localDate() ? `Hari ini · ${formatShortDay(anchorDate)}` : formatDayFull(anchorDate);
+  }
+  if (mode === 'weekly') {
+    const week = getWeekRange(anchorDate);
+    return `${formatShortDay(week.start)} – ${formatShortDay(week.end)}`;
+  }
+  return formatMonthLabel(anchorDate.slice(0, 7));
 }
 
 function budgetStatus(percent) {
@@ -96,7 +124,7 @@ function renderDonutSVG(container, sortedEntries, totalExpense) {
 
 export function createUI(store) {
   const refs = Object.fromEntries([...document.querySelectorAll('[id]')].map(element => [element.id, element]));
-  let toastTimer, cachedData, cachedMonth, cachedBudgets, cachedSummary, lastRowsKey, lastRowsData, filtered = [], lastMonthsKey = '';
+  let toastTimer, cachedKey = '', cachedSummary, lastRowsKey, lastRowsData, filtered = [], lastMonthsKey = '';
   const openers = new WeakMap();
 
   function close(id) { refs[id]?.close(); }
@@ -427,32 +455,178 @@ export function createUI(store) {
     }
   }
 
-  function renderSummary(data, budgets) {
-    const month = localDate().slice(0, 7);
-    if (data === cachedData && month === cachedMonth && budgets === cachedBudgets) return;
-    cachedData = data;
-    cachedMonth = month;
-    cachedBudgets = budgets;
-    cachedSummary = summarize(data);
-    const summary = cachedSummary;
+  function renderWeeklyAudit(summary) {
+    if (!refs.weeklyAuditCard) return;
+    const isWeekly = summary.mode === 'weekly';
+    refs.weeklyAuditCard.hidden = !isWeekly;
+    if (!isWeekly) return;
 
-    for (const key of ['balance', 'income', 'expense']) refs[key].textContent = money(summary[key]);
-    for (const key of ['incomeCount', 'expenseCount']) refs[key].textContent = `${summary[key]} transaksi bulan ini`;
+    const w = summary.weekly;
+    const todayStr = localDate();
+    if (refs.weeklyAuditRange) {
+      refs.weeklyAuditRange.textContent = `${formatDayFull(w.start)} – ${formatDayFull(w.end)}`;
+    }
+    if (refs.weeklyAvgDaily) {
+      refs.weeklyAvgDaily.textContent = money(w.avgDailyExpense);
+    }
+    if (refs.weeklyBiggestAmount) {
+      refs.weeklyBiggestAmount.textContent = w.biggestExpense ? money(w.biggestExpense.amount) : 'Rp 0';
+    }
+    if (refs.weeklyBiggestDetail) {
+      refs.weeklyBiggestDetail.textContent = w.biggestExpense
+        ? `${w.biggestExpense.name} · ${w.biggestExpense.category}`
+        : 'Belum ada pengeluaran';
+    }
+    if (refs.weeklyWorstDay) {
+      refs.weeklyWorstDay.textContent = w.worstDay ? `${w.worstDay.label} (${formatShortDay(w.worstDay.date)})` : '—';
+    }
+    if (refs.weeklyWorstAmount) {
+      refs.weeklyWorstAmount.textContent = w.worstDay ? money(w.worstDay.expense) : 'Belum ada pengeluaran';
+    }
+    if (refs.weeklyBaseLabel) {
+      refs.weeklyBaseLabel.textContent = summary.weeklyAllowance > 0 ? 'Sisa jatah minggu ini' : 'Arus kas minggu ini';
+    }
+    if (refs.weeklyRemainingValue) {
+      refs.weeklyRemainingValue.textContent = money(w.remaining);
+      refs.weeklyRemainingValue.classList.toggle('positive', w.remaining >= 0);
+      refs.weeklyRemainingValue.classList.toggle('negative', w.remaining < 0);
+    }
+    if (refs.weeklyBaseDetail) {
+      refs.weeklyBaseDetail.textContent = summary.weeklyAllowance > 0
+        ? `Dari jatah ${money(summary.weeklyAllowance)}`
+        : `Dari masuk ${money(w.income)}`;
+    }
+    if (refs.weeklyStatusBadge) {
+      const pct = w.budgetBase > 0 ? Math.round((w.expense / w.budgetBase) * 100) : 0;
+      const status = w.budgetBase > 0 ? budgetStatus(pct) : { label: w.expense > 0 ? 'Belum ada jatah' : 'Aman', badge: 'badge-safe' };
+      refs.weeklyStatusBadge.textContent = w.budgetBase > 0 ? `${status.label} (${pct}%)` : status.label;
+      refs.weeklyStatusBadge.className = `badge ${status.badge}`;
+    }
 
+    if (refs.weeklyBarChart) {
+      const maxDay = Math.max(1, ...w.days.map(d => d.expense));
+      const worstDate = w.worstDay ? w.worstDay.date : null;
+      const cols = w.days.map(day => {
+        const col = node('div', '', `weekly-bar-col${day.date === todayStr ? ' is-today' : ''}`);
+        const amt = node('span', formatCompactRp(day.expense), 'weekly-bar-amt');
+        const track = node('div', '', 'weekly-bar-track');
+        const fill = node('div', '', 'weekly-bar-fill');
+        const pct = day.expense > 0 ? Math.max(8, Math.round((day.expense / maxDay) * 100)) : 0;
+        fill.style.height = `${pct}%`;
+        if (day.date === worstDate && day.expense > 0) fill.classList.add('is-worst');
+        else if (day.date === todayStr) fill.classList.add('is-today');
+        fill.setAttribute('title', `${day.label} (${formatShortDay(day.date)}): Keluar ${money(day.expense)} · Masuk ${money(day.income)}`);
+        track.append(fill);
+        col.append(amt, track, node('span', day.label, 'weekly-bar-day'));
+        return col;
+      });
+      replace(refs.weeklyBarChart, cols);
+    }
+  }
+
+  function renderPeriodKPIs(summary) {
+    const { mode } = summary;
+    if (mode === 'daily') {
+      if (refs.kpiPrimaryTitle) refs.kpiPrimaryTitle.textContent = summary.dailyTarget > 0 ? 'Sisa uang harian' : 'Arus kas hari ini';
+      if (refs.kpiPrimarySub) {
+        refs.kpiPrimarySub.textContent = summary.dailyTarget > 0
+          ? `Target ${money(summary.dailyTarget)} / hari (jatah ÷ 7)`
+          : 'Pemasukan dikurangi pengeluaran hari ini';
+      }
+      refs.balance.textContent = money(summary.dailyRemaining);
+      if (refs.kpiIncomeTitle) refs.kpiIncomeTitle.textContent = 'Masuk hari ini';
+      if (refs.kpiExpenseTitle) refs.kpiExpenseTitle.textContent = 'Keluar hari ini';
+      refs.income.textContent = money(summary.income);
+      refs.expense.textContent = money(summary.expense);
+      refs.incomeCount.textContent = `${summary.incomeCount} transaksi masuk`;
+      refs.expenseCount.textContent = `${summary.expenseCount} transaksi keluar`;
+      if (refs.dailyStatusBanner) {
+        refs.dailyStatusBanner.hidden = false;
+        if (summary.dailyTarget > 0) {
+          const isOver = summary.expense > summary.dailyTarget;
+          const diff = Math.abs(summary.dailyRemaining);
+          refs.dailyStatusBanner.textContent = isOver
+            ? `Hari ini melebihi batas harian sebesar ${money(diff)}. Yuk hemat di sisa minggu ini!`
+            : `Hemat! Masih ada ruang aman ${money(diff)} dari target harianmu.`;
+          refs.dailyStatusBanner.classList.toggle('warning', isOver);
+          refs.dailyStatusBanner.classList.toggle('info-banner', !isOver);
+        } else {
+          refs.dailyStatusBanner.textContent = 'Tips: Atur Jatah Uang Saku Mingguan di menu Anggaran agar sisa uang harian dihitung otomatis.';
+          refs.dailyStatusBanner.classList.remove('warning');
+          refs.dailyStatusBanner.classList.add('info-banner');
+        }
+      }
+    } else if (mode === 'weekly') {
+      if (refs.dailyStatusBanner) refs.dailyStatusBanner.hidden = true;
+      if (refs.kpiPrimaryTitle) refs.kpiPrimaryTitle.textContent = summary.weeklyAllowance > 0 ? 'Sisa jatah minggu ini' : 'Saldo minggu ini';
+      if (refs.kpiPrimarySub) {
+        refs.kpiPrimarySub.textContent = summary.weeklyAllowance > 0
+          ? `Jatah ${money(summary.weeklyAllowance)} (Sen – Min)`
+          : 'Masuk dikurangi keluar minggu ini';
+      }
+      refs.balance.textContent = money(summary.weekly.remaining);
+      if (refs.kpiIncomeTitle) refs.kpiIncomeTitle.textContent = 'Masuk minggu ini';
+      if (refs.kpiExpenseTitle) refs.kpiExpenseTitle.textContent = 'Keluar minggu ini';
+      refs.income.textContent = money(summary.income);
+      refs.expense.textContent = money(summary.expense);
+      refs.incomeCount.textContent = `${summary.incomeCount} transaksi masuk`;
+      refs.expenseCount.textContent = `${summary.expenseCount} transaksi keluar`;
+    } else {
+      if (refs.dailyStatusBanner) refs.dailyStatusBanner.hidden = true;
+      if (refs.kpiPrimaryTitle) refs.kpiPrimaryTitle.textContent = 'Total saldo';
+      if (refs.kpiPrimarySub) refs.kpiPrimarySub.textContent = 'Saldo bersih saat ini';
+      refs.balance.textContent = money(summary.balance);
+      if (refs.kpiIncomeTitle) refs.kpiIncomeTitle.textContent = 'Pemasukan bulan ini';
+      if (refs.kpiExpenseTitle) refs.kpiExpenseTitle.textContent = 'Pengeluaran bulan ini';
+      refs.income.textContent = money(summary.income);
+      refs.expense.textContent = money(summary.expense);
+      refs.incomeCount.textContent = `${summary.incomeCount} transaksi bulan ini`;
+      refs.expenseCount.textContent = `${summary.expenseCount} transaksi bulan ini`;
+    }
+  }
+
+  function renderSummary(state) {
+    const data = state.document.data;
+    const budgets = state.document.budgets;
+    const weeklyAllowance = state.document.weeklyAllowance || 0;
+    const key = `${state.periodMode}|${state.anchorDate}|${weeklyAllowance}|${localDate()}`;
+    if (key === cachedKey && data === lastRowsData && budgets === cachedSummary?.budgetsRef) return;
+    cachedKey = key;
+    const summary = summarizeByPeriod(data, state.periodMode, state.anchorDate, weeklyAllowance);
+    summary.budgetsRef = budgets;
+    cachedSummary = summary;
+
+    renderPeriodKPIs(summary);
+    renderWeeklyAudit(summary);
     renderCashFlowChart(summary);
     renderCategoryOverview(summary);
-    renderBudgets(data, budgets, summary);
+    renderBudgets(data, budgets, summarizeByPeriod(data, 'monthly', state.anchorDate, weeklyAllowance));
+
+    if (refs.overviewMonthBadge) {
+      refs.overviewMonthBadge.textContent = formatPeriodRangeLabel(state.periodMode, state.anchorDate);
+    }
+    if (refs.weeklyAllowanceInput && document.activeElement !== refs.weeklyAllowanceInput) {
+      refs.weeklyAllowanceInput.value = weeklyAllowance > 0 ? String(weeklyAllowance) : '';
+    }
+    if (refs.weeklyAllowanceHint) {
+      refs.weeklyAllowanceHint.textContent = weeklyAllowance > 0
+        ? `Target harian otomatis: ${money(Math.round(weeklyAllowance / 7))} / hari`
+        : 'Belum diatur. Isi angka di atas untuk mengaktifkan audit jatah mingguan & target harian.';
+    }
   }
 
   function renderRows(state) {
-    const key = JSON.stringify([state.query, state.filter, state.categoryFilter, state.monthFilter]);
+    const key = JSON.stringify([state.query, state.filter, state.categoryFilter, state.monthFilter, state.periodMode, state.anchorDate]);
+    const weekSet = state.periodMode === 'weekly' ? new Set(getWeekRange(state.anchorDate).days) : null;
     if (state.document.data !== lastRowsData || key !== lastRowsKey) {
       const query = state.query.trim().toLocaleLowerCase();
       filtered = state.document.data
         .filter(item => {
+          if (state.periodMode === 'daily' && item.date !== state.anchorDate) return false;
+          if (state.periodMode === 'weekly' && !weekSet.has(item.date)) return false;
+          if (state.periodMode === 'monthly' && state.monthFilter !== 'all' && item.date.slice(0, 7) !== state.monthFilter) return false;
           if (state.filter !== 'all' && item.type !== state.filter) return false;
           if (state.categoryFilter !== 'all' && item.category !== state.categoryFilter) return false;
-          if (state.monthFilter !== 'all' && item.date.slice(0, 7) !== state.monthFilter) return false;
           if (!query) return true;
           return `${item.name} ${item.category} ${item.note || ''}`.toLocaleLowerCase().includes(query);
         })
@@ -463,7 +637,12 @@ export function createUI(store) {
 
     const pages = Math.max(1, Math.ceil(filtered.length / LIMITS.page));
     const page = Math.min(state.page, pages);
-    refs.resultCount.textContent = `${filtered.length} transaksi`;
+    const periodSuffix = state.periodMode === 'daily'
+      ? `pada ${formatShortDay(state.anchorDate)}`
+      : state.periodMode === 'weekly'
+        ? `minggu ${formatPeriodRangeLabel('weekly', state.anchorDate)}`
+        : '';
+    refs.resultCount.textContent = periodSuffix ? `${filtered.length} transaksi (${periodSuffix})` : `${filtered.length} transaksi`;
     refs.pageInfo.textContent = `Halaman ${page} dari ${pages}`;
     refs.previous.disabled = page === 1;
     refs.next.disabled = page === pages;
@@ -530,6 +709,7 @@ export function createUI(store) {
     refs.profileLabel.textContent = state.document.profile.name;
     const isBudgets = state.view === 'budgets';
     if (refs.mainHeading) refs.mainHeading.hidden = isBudgets;
+    if (refs.periodBar) refs.periodBar.hidden = isBudgets;
     if (refs.storageInfo) refs.storageInfo.hidden = isBudgets;
     if (refs.demoBanner) refs.demoBanner.hidden = isBudgets || !state.document.demo;
     if (refs.overview) refs.overview.hidden = state.view !== 'overview';
@@ -547,12 +727,25 @@ export function createUI(store) {
         else btn.removeAttribute('aria-current');
       }
     }
+    // Sync period tabs & label
+    for (const [mode, btn] of [['daily', refs.periodDailyBtn], ['weekly', refs.periodWeeklyBtn], ['monthly', refs.periodMonthlyBtn]]) {
+      if (!btn) continue;
+      const active = mode === state.periodMode;
+      btn.classList.toggle('is-active', active);
+      btn.setAttribute('aria-selected', String(active));
+    }
+    if (refs.periodLabelBtn) {
+      refs.periodLabelBtn.textContent = formatPeriodRangeLabel(state.periodMode, state.anchorDate);
+    }
+    if (refs.overviewGrid) {
+      refs.overviewGrid.hidden = state.periodMode === 'daily';
+    }
     if (refs.search.value !== state.query) refs.search.value = state.query;
     refs.filter.value = state.filter;
     if (refs.categoryFilter) refs.categoryFilter.value = state.categoryFilter;
     populateMonthFilter(state.document.data, state.monthFilter);
-    renderSummary(state.document.data, state.document.budgets);
-    if (!previous || state.document.data !== previous.document.data || state.query !== previous.query || state.filter !== previous.filter || state.categoryFilter !== previous.categoryFilter || state.monthFilter !== previous.monthFilter || state.page !== previous.page) {
+    renderSummary(state);
+    if (!previous || state.document.data !== previous.document.data || state.query !== previous.query || state.filter !== previous.filter || state.categoryFilter !== previous.categoryFilter || state.monthFilter !== previous.monthFilter || state.periodMode !== previous.periodMode || state.anchorDate !== previous.anchorDate || state.page !== previous.page) {
       renderRows(state);
     }
   }

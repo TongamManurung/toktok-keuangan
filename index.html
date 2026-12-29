@@ -173,14 +173,37 @@
         <button type="button" id="clearDemo" class="btn-sm">Mulai dari nol</button>
       </section>
 
+      <!-- Period Switcher (Harian | Mingguan | Bulanan) -->
+      <section id="periodBar" class="period-bar" aria-label="Filter periode waktu">
+        <div class="period-tabs" role="tablist" aria-label="Mode periode">
+          <button type="button" id="periodDailyBtn" class="period-tab" data-period="daily" role="tab" aria-selected="false">Harian</button>
+          <button type="button" id="periodWeeklyBtn" class="period-tab" data-period="weekly" role="tab" aria-selected="false">Mingguan</button>
+          <button type="button" id="periodMonthlyBtn" class="period-tab is-active" data-period="monthly" role="tab" aria-selected="true">Bulanan</button>
+        </div>
+
+        <div class="period-nav" aria-label="Navigasi rentang waktu">
+          <button type="button" id="periodPrevBtn" class="icon-btn-sm period-nav-btn" aria-label="Periode sebelumnya">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M15 18l-6-6 6-6"/>
+            </svg>
+          </button>
+          <button type="button" id="periodLabelBtn" class="period-label tabular" title="Klik untuk kembali ke hari ini">Bulan ini</button>
+          <button type="button" id="periodNextBtn" class="icon-btn-sm period-nav-btn" aria-label="Periode berikutnya">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M9 18l6-6-6-6"/>
+            </svg>
+          </button>
+        </div>
+      </section>
+
       <!-- VIEW 1: OVERVIEW (Ringkasan) -->
       <section id="overview" aria-label="Ringkasan keuangan">
         <div class="stats">
           <article class="card stat-card stat-card-balance">
             <div class="stat-head">
               <div>
-                <h2>Total saldo</h2>
-                <small>Saldo bersih saat ini</small>
+                <h2 id="kpiPrimaryTitle">Total saldo</h2>
+                <small id="kpiPrimarySub">Saldo bersih saat ini</small>
               </div>
               <span class="stat-icon stat-icon-emerald" aria-hidden="true">
                 <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
@@ -196,7 +219,7 @@
           <article class="card stat-card">
             <div class="stat-head">
               <div>
-                <h2>Pemasukan bulan ini</h2>
+                <h2 id="kpiIncomeTitle">Pemasukan bulan ini</h2>
                 <small id="incomeCount"></small>
               </div>
               <span class="stat-icon stat-icon-income" aria-hidden="true">
@@ -212,7 +235,7 @@
           <article class="card stat-card">
             <div class="stat-head">
               <div>
-                <h2>Pengeluaran bulan ini</h2>
+                <h2 id="kpiExpenseTitle">Pengeluaran bulan ini</h2>
                 <small id="expenseCount"></small>
               </div>
               <span class="stat-icon stat-icon-expense" aria-hidden="true">
@@ -226,7 +249,51 @@
           </article>
         </div>
 
-        <div class="grid overview-grid">
+        <!-- Daily Status Strip (visible only in daily mode) -->
+        <p id="dailyStatusBanner" class="notice info-banner daily-status-banner" hidden></p>
+
+        <!-- Weekly Audit Card (visible only in weekly mode) -->
+        <section id="weeklyAuditCard" class="card weekly-audit-card" aria-label="Audit keuangan mingguan" hidden>
+          <div class="card-head">
+            <div>
+              <h2>Audit Keuangan Mingguan</h2>
+              <p id="weeklyAuditRange" class="card-sub">Senin – Minggu</p>
+            </div>
+            <span id="weeklyStatusBadge" class="badge badge-safe">Aman</span>
+          </div>
+
+          <div class="audit-metrics">
+            <div class="audit-metric">
+              <span class="audit-metric-label">Rata-rata / hari</span>
+              <strong id="weeklyAvgDaily" class="audit-metric-value tabular">Rp 0</strong>
+            </div>
+            <div class="audit-metric">
+              <span class="audit-metric-label">Pengeluaran terbesar</span>
+              <strong id="weeklyBiggestAmount" class="audit-metric-value tabular">Rp 0</strong>
+              <small id="weeklyBiggestDetail" class="audit-metric-sub">Belum ada pengeluaran</small>
+            </div>
+            <div class="audit-metric">
+              <span class="audit-metric-label">Hari paling boros</span>
+              <strong id="weeklyWorstDay" class="audit-metric-value">—</strong>
+              <small id="weeklyWorstAmount" class="audit-metric-sub tabular">Belum ada pengeluaran</small>
+            </div>
+            <div class="audit-metric">
+              <span class="audit-metric-label" id="weeklyBaseLabel">Sisa jatah minggu ini</span>
+              <strong id="weeklyRemainingValue" class="audit-metric-value positive tabular">Rp 0</strong>
+              <small id="weeklyBaseDetail" class="audit-metric-sub tabular">Dari jatah Rp 0</small>
+            </div>
+          </div>
+
+          <div class="weekly-chart-box">
+            <div class="weekly-chart-head">
+              <h3>Tren pengeluaran 7 hari</h3>
+              <span class="card-sub">Sen – Min</span>
+            </div>
+            <div id="weeklyBarChart" class="weekly-bars" aria-label="Grafik batang pengeluaran harian Senin sampai Minggu"></div>
+          </div>
+        </section>
+
+        <div id="overviewGrid" class="grid overview-grid">
           <section class="card chart-card">
             <div class="card-head">
               <div>
@@ -336,6 +403,23 @@
             <p id="budgetRemainingValue" class="value positive tabular">Rp 0</p>
           </article>
         </div>
+
+        <!-- Weekly Allowance Card (Mahasiswa) -->
+        <section class="card weekly-allowance-card" aria-label="Target uang saku mingguan">
+          <div class="weekly-allowance-copy">
+            <h2>Target / Jatah Uang Saku Mingguan</h2>
+            <p class="card-sub">Digunakan untuk menghitung sisa uang harian (jatah ÷ 7) dan audit keuangan mingguan (Senin – Minggu).</p>
+          </div>
+          <form id="weeklyAllowanceForm" class="weekly-allowance-form">
+            <div class="allowance-input-wrap">
+              <span class="allowance-prefix">Rp</span>
+              <label for="weeklyAllowanceInput" class="sr-only">Jatah uang saku mingguan</label>
+              <input id="weeklyAllowanceInput" name="weeklyAllowance" type="number" min="0" max="999999999999" step="1" inputmode="numeric" placeholder="Contoh: 350000" class="tabular">
+            </div>
+            <button type="submit" class="primary">Simpan jatah</button>
+          </form>
+          <p id="weeklyAllowanceHint" class="card-sub tabular"></p>
+        </section>
 
         <section class="budget-details">
           <div class="card-head budget-section-head">

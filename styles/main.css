@@ -1201,6 +1201,306 @@
     gap: 0.25rem;
   }
 
+  /* Period Switcher (Harian | Mingguan | Bulanan) */
+  .period-bar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.75rem;
+    flex-wrap: wrap;
+    padding: 0.55rem 0.75rem;
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius);
+    background: var(--color-surface);
+    box-shadow: var(--shadow-sm);
+  }
+
+  .period-tabs {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.25rem;
+    padding: 0.22rem;
+    border-radius: var(--radius-pill);
+    background: var(--color-surface-inset);
+  }
+
+  .period-tab {
+    min-height: 34px;
+    padding: 0.3rem 0.95rem;
+    border: 0;
+    border-radius: var(--radius-pill);
+    background: transparent;
+    color: var(--color-text-secondary);
+    font-size: 0.82rem;
+    font-weight: 600;
+  }
+
+  .period-tab:hover:not(:disabled) {
+    background: transparent;
+    color: var(--color-text);
+  }
+
+  .period-tab.is-active {
+    background: var(--color-primary);
+    color: #ffffff;
+    font-weight: 700;
+    box-shadow: var(--shadow-sm);
+  }
+
+  .period-nav {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.45rem;
+  }
+
+  .period-nav-btn {
+    width: 34px;
+    height: 34px;
+    min-height: 34px;
+  }
+
+  .period-label {
+    min-height: 34px;
+    padding: 0.3rem 0.85rem;
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-pill);
+    background: var(--color-surface-2);
+    color: var(--color-text);
+    font-size: 0.82rem;
+    font-weight: 700;
+    white-space: nowrap;
+  }
+
+  .period-label:hover:not(:disabled) {
+    border-color: var(--color-primary-accent);
+    color: var(--color-primary);
+  }
+
+  .daily-status-banner {
+    margin-top: 0.9rem;
+    justify-content: flex-start;
+    font-weight: 600;
+  }
+
+  /* Weekly Audit Card */
+  .weekly-audit-card {
+    margin-top: 1rem;
+    display: flex;
+    flex-direction: column;
+    gap: 1.1rem;
+  }
+
+  .audit-metrics {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 0.75rem;
+  }
+
+  .audit-metric {
+    padding: 0.85rem 0.95rem;
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-sm);
+    background: var(--color-surface-2);
+    display: flex;
+    flex-direction: column;
+    gap: 0.2rem;
+    min-width: 0;
+  }
+
+  .audit-metric-label {
+    font-size: 0.74rem;
+    font-weight: 600;
+    color: var(--color-muted);
+  }
+
+  .audit-metric-value {
+    font-size: 1.02rem;
+    font-weight: 800;
+    color: var(--color-text);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .audit-metric-value.positive {
+    color: var(--color-income);
+  }
+
+  .audit-metric-value.negative {
+    color: var(--color-danger);
+  }
+
+  .audit-metric-sub {
+    font-size: 0.73rem;
+    color: var(--color-muted);
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .weekly-chart-box {
+    padding: 0.95rem 1rem 0.85rem;
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-sm);
+    background: var(--color-surface-2);
+  }
+
+  .weekly-chart-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 0.85rem;
+  }
+
+  .weekly-chart-head h3 {
+    font-size: 0.85rem;
+    font-weight: 700;
+  }
+
+  .weekly-bars {
+    display: grid;
+    grid-template-columns: repeat(7, minmax(0, 1fr));
+    gap: 0.5rem;
+    align-items: end;
+    height: 148px;
+  }
+
+  .weekly-bar-col {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: flex-end;
+    gap: 0.35rem;
+    height: 100%;
+    min-width: 0;
+  }
+
+  .weekly-bar-amt {
+    font-size: 0.68rem;
+    font-weight: 700;
+    color: var(--color-text-secondary);
+    white-space: nowrap;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .weekly-bar-track {
+    width: 100%;
+    max-width: 34px;
+    flex: 1;
+    display: flex;
+    align-items: flex-end;
+    border-radius: 0.45rem;
+    background: var(--color-surface-inset);
+    overflow: hidden;
+  }
+
+  .weekly-bar-fill {
+    width: 100%;
+    border-radius: 0.45rem 0.45rem 0 0;
+    background: var(--color-primary-accent);
+    transition: height 0.35s ease;
+  }
+
+  .weekly-bar-fill.is-worst {
+    background: var(--color-danger);
+  }
+
+  .weekly-bar-fill.is-today {
+    background: var(--color-primary);
+  }
+
+  .weekly-bar-day {
+    font-size: 0.72rem;
+    font-weight: 700;
+    color: var(--color-muted);
+  }
+
+  .weekly-bar-col.is-today .weekly-bar-day {
+    color: var(--color-primary);
+  }
+
+  /* Weekly Allowance Card inside Budgets */
+  .weekly-allowance-card {
+    margin-top: 1rem;
+    display: flex;
+    flex-direction: column;
+    gap: 0.75rem;
+  }
+
+  .weekly-allowance-form {
+    display: flex;
+    align-items: center;
+    gap: 0.6rem;
+    flex-wrap: wrap;
+  }
+
+  .allowance-input-wrap {
+    position: relative;
+    display: flex;
+    align-items: center;
+    flex: 1;
+    min-width: 12rem;
+    max-width: 20rem;
+  }
+
+  .allowance-prefix {
+    position: absolute;
+    left: 0.85rem;
+    font-weight: 700;
+    font-size: 0.88rem;
+    color: var(--color-muted);
+    pointer-events: none;
+  }
+
+  .allowance-input-wrap input {
+    padding-left: 2.5rem;
+    font-weight: 700;
+  }
+
+  @media (max-width: 1024px) {
+    .audit-metrics {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+  }
+
+  @media (max-width: 760px) {
+    .period-bar {
+      flex-direction: column;
+      align-items: stretch;
+    }
+
+    .period-tabs {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+    }
+
+    .period-tab {
+      padding: 0.3rem 0.4rem;
+    }
+
+    .period-nav {
+      justify-content: space-between;
+    }
+
+    .period-label {
+      flex: 1;
+      text-align: center;
+    }
+
+    .audit-metrics {
+      grid-template-columns: 1fr;
+    }
+
+    .weekly-bars {
+      gap: 0.3rem;
+      height: 132px;
+    }
+
+    .weekly-bar-amt {
+      font-size: 0.62rem;
+    }
+  }
+
   /* Budget cards */
   .budget-details {
     margin-top: 1.25rem;

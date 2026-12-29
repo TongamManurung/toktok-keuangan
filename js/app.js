@@ -98,6 +98,28 @@ refs.rows.addEventListener('click', async event => {
     store.remove(item.id); refs.search.focus(); success('Transaksi dihapus.');
   }
 });
+// Period switcher handlers (Harian | Mingguan | Bulanan)
+for (const [mode, btn] of [['daily', refs.periodDailyBtn], ['weekly', refs.periodWeeklyBtn], ['monthly', refs.periodMonthlyBtn]]) {
+  btn?.addEventListener('click', () => store.periodMode(mode));
+}
+refs.periodPrevBtn?.addEventListener('click', () => store.stepPeriod(-1));
+refs.periodNextBtn?.addEventListener('click', () => store.stepPeriod(1));
+refs.periodLabelBtn?.addEventListener('click', () => store.anchorDate(localDate()));
+
+// Weekly allowance form handler (inside Anggaran)
+refs.weeklyAllowanceForm?.addEventListener('submit', event => {
+  event.preventDefault();
+  try {
+    const raw = refs.weeklyAllowanceInput.value.trim();
+    if (raw !== '' && !/^\d+$/.test(raw)) throw new Error('Gunakan angka Rupiah bulat tanpa desimal.');
+    const amount = raw === '' ? 0 : Number(raw);
+    store.setWeeklyAllowance(amount);
+    success(amount > 0 ? 'Jatah uang saku mingguan disimpan.' : 'Jatah uang saku mingguan dihapus.');
+  } catch (error) {
+    ui.notify(error.message);
+  }
+});
+
 // Budget modal handlers
 refs.addBudgetBtn?.addEventListener('click', event => ui.budgetModal(undefined, event.currentTarget));
 refs.copyBudgetBtn?.addEventListener('click', () => ui.notify('Batas anggaran bersifat tetap tiap bulan hingga Anda mengubahnya.'));

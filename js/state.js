@@ -6,8 +6,41 @@ export const CATEGORIES = Object.freeze({
 });
 const ALL_CATEGORIES = new Set([...CATEGORIES.expense, ...CATEGORIES.income]);
 const ALLOWED_APPS = new Set(['arus', 'toktok']);
+const PERIOD_MODES = new Set(['daily', 'weekly', 'monthly']);
 
 export const localDate = (date = new Date()) => `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`;
+export const parseLocalDate = value => {
+  const [year, month, day] = String(value).split('-').map(Number);
+  return new Date(year, month - 1, day, 12, 0, 0, 0);
+};
+export function getWeekRange(anchorDate = localDate()) {
+  const base = parseLocalDate(anchorDate);
+  // JS getDay(): 0 = Sun, 1 = Mon, ..., 6 = Sat. Shift so Monday = 0, Sunday = 6.
+  const dayOffset = (base.getDay() + 6) % 7;
+  const start = new Date(base.getFullYear(), base.getMonth(), base.getDate() - dayOffset, 12, 0, 0, 0);
+  const end = new Date(start.getFullYear(), start.getMonth(), start.getDate() + 6, 12, 0, 0, 0);
+  const days = Array.from({ length: 7 }, (_, i) => {
+    const d = new Date(start.getFullYear(), start.getMonth(), start.getDate() + i, 12, 0, 0, 0);
+    return localDate(d);
+  });
+  return { start: localDate(start), end: localDate(end), days };
+}
+export function shiftPeriodDate(anchorDate, mode, step) {
+  const base = parseLocalDate(anchorDate);
+  if (mode === 'daily') {
+    base.setDate(base.getDate() + step);
+  } else if (mode === 'weekly') {
+    base.setDate(base.getDate() + step * 7);
+  } else {
+    const targetMonth = base.getMonth() + step;
+    const firstOfTarget = new Date(base.getFullYear(), targetMonth, 1, 12, 0, 0, 0);
+    const maxDay = new Date(firstOfTarget.getFullYear(), firstOfTarget.getMonth() + 1, 0).getDate();
+    firstOfTarget.setDate(Math.min(base.getDate(), maxDay));
+    return localDate(firstOfTarget);
+  }
+  return localDate(base);
+}
+
 const fail = message => { throw new Error(message); };
 const text = (value, max, label, optional = false) => {
   if (typeof value !== 'string' || value.length > max || /[\u0000-\u001f\u007f]/u.test(value)) fail(`Invalid ${label}.`);
@@ -53,6 +86,13 @@ export function validateBudgets(input) {
   }
   return Object.freeze(clean);
 }
+export function validateWeeklyAllowance(value) {
+  if (value === undefined || value === null || value === '' || value === 0) return 0;
+  if (!Number.isSafeInteger(value) || value < 0 || value > LIMITS.amount) {
+    fail('Jatah mingguan harus berupa angka Rupiah bulat.');
+  }
+  return value;
+}
 export function validateDocument(input) {
   if (!input || !ALLOWED_APPS.has(input.app) || ![1, 2].includes(input.version) || !Array.isArray(input.data) || input.data.length > LIMITS.records) fail('Invalid toktok backup or record limit exceeded.');
   if (input.demo !== undefined && typeof input.demo !== 'boolean') fail('Invalid demo flag.');
@@ -70,10 +110,11 @@ export function validateDocument(input) {
     demo: input.demo === true,
     profile: validateProfile(input.profile),
     budgets: validateBudgets(input.budgets),
+    weeklyAllowance: validateWeeklyAllowance(input.weeklyAllowance),
     data: Object.freeze(data)
   });
 }
-export const emptyDocument = () => validateDocument({ app: 'toktok', version: 2, data: [], demo: false, budgets: {}, profile: { name: 'My account', email: '' } });
+export const emptyDocument = () => validateDocument({ app: 'toktok', version: 2, data: [], demo: false, budgets: {}, weeklyAllowance: 0, profile: { name: 'My account', email: '' } });
 export function createStore(document) {
   let state = Object.freeze({
     document: validateDocument(document),
@@ -81,6 +122,8 @@ export function createStore(document) {
     filter: 'all',
     categoryFilter: 'all',
     monthFilter: 'all',
+    periodMode: 'monthly',
+    anchorDate: localDate(),
     page: 1,
     view: 'overview',
     storage: 'pending',
@@ -122,14 +165,24 @@ export function createStore(document) {
       }
       commit({ ...state.document, budgets: nextBudgets });
     },
+    setWeeklyAllowance(amount) {
+      const value = amount === null || amount === undefined || amount === '' ? 0 : amount;
+      commit({ ...state.document, weeklyAllowance: validateWeeklyAllowance(value) });
+    },
     profile(profile) { commit({ ...state.document, profile }); },
     replace: commit,
-    clearDemo() { commit({ ...state.document, data: [], budgets: {}, demo: false }); },
+    clearDemo() { commit({ ...state.document, data: [], budgets: {}, weeklyAllowance: 0, demo: false }); },
     clear() { commit(emptyDocument()); },
     query(value) { emit({ query: String(value).slice(0, 80), page: 1 }); },
     filter(value) { if (['all', 'income', 'expense'].includes(value)) emit({ filter: value, page: 1 }); },
     categoryFilter(value) { if (value === 'all' || ALL_CATEGORIES.has(value)) emit({ categoryFilter: value, page: 1 }); },
     monthFilter(value) { if (value === 'all' || validMonth(value)) emit({ monthFilter: value, page: 1 }); },
+    periodMode(mode) { if (PERIOD_MODES.has(mode)) emit({ periodMode: mode, page: 1 }); },
+    anchorDate(value) { if (validDate(value)) emit({ anchorDate: value, page: 1 }); },
+    stepPeriod(step) {
+      const next = shiftPeriodDate(state.anchorDate, state.periodMode, step);
+      if (validDate(next)) emit({ anchorDate: next, page: 1 });
+    },
     page(value) { if (Number.isSafeInteger(value) && value > 0) emit({ page: value }); },
     view(value) { if (['overview', 'transactions', 'budgets'].includes(value)) emit({ view: value }); },
     storage(status, message) { emit({ storage: status, storageMessage: message }); }
@@ -152,4 +205,122 @@ export function summarize(data, now = new Date()) {
     if (item.type === 'expense') result.categories.set(item.category, (result.categories.get(item.category) || 0) + item.amount);
   }
   return result;
+}
+const DAY_SHORT = ['Sen', 'Sel', 'Rab', 'Kam', 'Jum', 'Sab', 'Min'];
+export function summarizeByPeriod(data, mode = 'monthly', anchorDate = localDate(), weeklyAllowance = 0) {
+  const anchor = validDate(anchorDate) ? anchorDate : localDate();
+  const baseDate = parseLocalDate(anchor);
+  const monthKey = anchor.slice(0, 7);
+  const week = getWeekRange(anchor);
+  const weekSet = new Set(week.days);
+
+  // Always compute overall balance and 6-month trend anchored at the selected month
+  const baseSummary = summarize(data, baseDate);
+  const dailyTarget = weeklyAllowance > 0 ? Math.round(weeklyAllowance / 7) : 0;
+
+  let income = 0, expense = 0, incomeCount = 0, expenseCount = 0;
+  const periodCategories = new Map();
+  const periodItems = [];
+
+  // Weekly buckets (Mon..Sun)
+  const dailyBuckets = week.days.map((dateStr, idx) => ({
+    date: dateStr,
+    label: DAY_SHORT[idx],
+    income: 0,
+    expense: 0,
+    count: 0
+  }));
+  const bucketMap = new Map(dailyBuckets.map(b => [b.date, b]));
+
+  let biggestExpense = null;
+  let totalWeeklyExpense = 0;
+  let totalWeeklyIncome = 0;
+
+  for (const item of data) {
+    // Weekly audit stats
+    if (weekSet.has(item.date)) {
+      const bucket = bucketMap.get(item.date);
+      if (bucket) {
+        bucket[item.type] += item.amount;
+        bucket.count++;
+      }
+      if (item.type === 'expense') {
+        totalWeeklyExpense += item.amount;
+        if (!biggestExpense || item.amount > biggestExpense.amount) {
+          biggestExpense = item;
+        }
+      } else {
+        totalWeeklyIncome += item.amount;
+      }
+    }
+
+    const inPeriod = mode === 'daily'
+      ? item.date === anchor
+      : mode === 'weekly'
+        ? weekSet.has(item.date)
+        : item.date.slice(0, 7) === monthKey;
+
+    if (!inPeriod) continue;
+    periodItems.push(item);
+    if (item.type === 'income') { income += item.amount; incomeCount++; }
+    else {
+      expense += item.amount;
+      expenseCount++;
+      periodCategories.set(item.category, (periodCategories.get(item.category) || 0) + item.amount);
+    }
+  }
+
+  // Average & worst day for weekly mode
+  const avgDailyExpense = Math.round(totalWeeklyExpense / 7);
+  let worstDay = null;
+  for (const b of dailyBuckets) {
+    if (b.expense > 0 && (!worstDay || b.expense > worstDay.expense)) {
+      worstDay = b;
+    }
+  }
+
+  // Top draining category in the period
+  let topCategory = null;
+  for (const [category, amount] of periodCategories.entries()) {
+    if (!topCategory || amount > topCategory.amount) {
+      topCategory = { category, amount };
+    }
+  }
+
+  // Compute remaining based on allowance when available
+  const weeklyBudgetBase = weeklyAllowance > 0 ? weeklyAllowance : totalWeeklyIncome;
+  const weeklyRemaining = weeklyBudgetBase - totalWeeklyExpense;
+
+  const dailyRemaining = dailyTarget > 0 ? dailyTarget - expense : income - expense;
+
+  return {
+    mode,
+    anchor,
+    monthKey,
+    week,
+    balance: baseSummary.balance,
+    months: baseSummary.months,
+    income,
+    expense,
+    incomeCount,
+    expenseCount,
+    categories: mode === 'monthly' ? baseSummary.categories : periodCategories,
+    periodItems,
+    weeklyAllowance,
+    dailyTarget,
+    dailyRemaining,
+    weekly: {
+      start: week.start,
+      end: week.end,
+      days: dailyBuckets,
+      income: totalWeeklyIncome,
+      expense: totalWeeklyExpense,
+      budgetBase: weeklyBudgetBase,
+      remaining: weeklyRemaining,
+      avgDailyExpense,
+      biggestExpense,
+      worstDay,
+      topCategory
+    }
+  };
 }
