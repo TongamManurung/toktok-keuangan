@@ -470,6 +470,20 @@
               <option value="expense">Pengeluaran</option>
             </select>
           </div>
+
+          <div class="filter-group">
+            <label for="categoryFilter" class="sr-only">Kategori</label>
+            <select id="categoryFilter" aria-label="Filter kategori">
+              <option value="all">Semua kategori</option>
+            </select>
+          </div>
+
+          <div class="filter-group">
+            <label for="monthFilter" class="sr-only">Bulan</label>
+            <select id="monthFilter" aria-label="Filter bulan">
+              <option value="all">Semua bulan</option>
+            </select>
+          </div>
         </div>
 
         <div class="table-wrap">
@@ -608,7 +622,7 @@
 
       <div class="field-group">
         <label for="notes" class="field-label">Catatan <span class="label-optional">(opsional)</span></label>
-        <textarea id="notes" name="notes" rows="2" maxlength="200" placeholder="Tambahkan detail singkat, misal: bayar pakai QRIS..."></textarea>
+        <textarea id="notes" name="note" rows="2" maxlength="150" placeholder="Tambahkan detail singkat, misal: bayar pakai QRIS..."></textarea>
       </div>
 
       <p id="entryError" class="error" role="alert"></p>
